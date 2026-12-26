@@ -25,6 +25,9 @@
   let drawing = false;
   let lastPoint = null;
   let lassoPoints = [];
+  let lassoPointerActive = false;
+  let lassoPointerMoved = false;
+  let lassoLastPoint = null;
   let soundModeEnabled = true;
   let nextSoundId = 1;
   let nextCueId = 1;
@@ -73,14 +76,22 @@
       }
     }
     ctx.drawImage(frames[currentFrame], 0, 0);
-    if (tool === "lasso" && lassoPoints.length > 1) {
+    if (tool === "lasso" && lassoPoints.length) {
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
       lassoPoints.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      if (lassoPointerActive && lassoPoints.length > 1) ctx.lineTo(lassoPoints[0][0], lassoPoints[0][1]);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = color;
+      lassoPoints.forEach(([x, y]) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
       ctx.restore();
     }
   }
@@ -124,6 +135,9 @@
   function selectFrame(index) {
     currentFrame = Math.max(0, Math.min(index, frames.length - 1));
     lassoPoints = [];
+    lassoPointerActive = false;
+    lassoPointerMoved = false;
+    lassoLastPoint = null;
     render();
     renderFrames();
   }
@@ -220,7 +234,7 @@
   function setTool(nextTool) {
     tool = nextTool;
     document.querySelectorAll(".tool-button").forEach((button) => button.classList.toggle("active", button.dataset.tool === tool));
-    const labels = { pen: "Pen tool", bucket: "Fill bucket", eyedropper: "Eyedropper", lasso: "Lasso fill — click to place points, close to fill" };
+    const labels = { pen: "Pen tool", bucket: "Fill bucket", eyedropper: "Eyedropper", lasso: "Lasso fill — drag to draw and release to fill; click points to close" };
     $("#toolStatus").textContent = labels[tool];
     stage.style.cursor = tool === "eyedropper" ? "copy" : tool === "lasso" ? "crosshair" : "crosshair";
     cursor.style.display = tool === "pen" ? "block" : "none";
@@ -340,7 +354,7 @@
 
   function fillLasso() {
     if (lassoPoints.length < 3) {
-      lassoPoints = [];
+      $("#toolStatus").textContent = "Lasso fill needs at least 3 points.";
       render();
       return;
     }
@@ -353,6 +367,9 @@
     context.fill();
     context.restore();
     lassoPoints = [];
+    lassoPointerActive = false;
+    lassoPointerMoved = false;
+    lassoLastPoint = null;
     render();
     renderFrames();
   }
@@ -372,6 +389,10 @@
       if (lassoPoints.length > 2 && Math.hypot(point.x - lassoPoints[0][0], point.y - lassoPoints[0][1]) < 14) fillLasso();
       else {
         lassoPoints.push([point.x, point.y]);
+        lassoPointerActive = true;
+        lassoPointerMoved = false;
+        lassoLastPoint = point;
+        stage.setPointerCapture(event.pointerId);
         render();
       }
     } else {
@@ -396,18 +417,40 @@
       lastPoint = point;
       render();
     } else if (tool === "lasso" && lassoPoints.length) {
+      if (lassoPointerActive) {
+        const x = Math.max(0, Math.min(WIDTH, point.x));
+        const y = Math.max(0, Math.min(HEIGHT, point.y));
+        if (!lassoLastPoint || Math.hypot(x - lassoLastPoint.x, y - lassoLastPoint.y) >= 5) {
+          lassoPoints.push([x, y]);
+          lassoLastPoint = { x, y };
+          lassoPointerMoved = true;
+        }
+      }
       render();
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      lassoPoints.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      ctx.lineTo(point.x, point.y);
-      ctx.stroke();
-      ctx.restore();
+      if (lassoPointerActive || lassoPoints.length) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        lassoPoints.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.lineTo(point.x, point.y);
+        if (lassoPointerActive && lassoPoints.length > 1) ctx.lineTo(lassoPoints[0][0], lassoPoints[0][1]);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   });
+
+  function stopLassoDrawing(fillOnRelease) {
+    if (!lassoPointerActive) return;
+    const shouldFill = fillOnRelease && lassoPointerMoved && lassoPoints.length >= 3;
+    lassoPointerActive = false;
+    lassoPointerMoved = false;
+    lassoLastPoint = null;
+    if (shouldFill) fillLasso();
+    else render();
+  }
 
   function stopDrawing() {
     if (!drawing) return;
@@ -418,6 +461,8 @@
   }
   stage.addEventListener("pointerup", stopDrawing);
   stage.addEventListener("pointercancel", stopDrawing);
+  stage.addEventListener("pointerup", () => stopLassoDrawing(true));
+  stage.addEventListener("pointercancel", () => stopLassoDrawing(false));
   stage.addEventListener("pointerleave", () => { if (!drawing) cursor.style.display = "none"; });
   stage.addEventListener("pointerenter", () => { if (tool === "pen" && !playing) cursor.style.display = "block"; });
 
@@ -529,7 +574,14 @@
   }
   function togglePlayback() {
     if (playing) return stopPlayback();
-    if (lassoPoints.length) fillLasso();
+    if (lassoPoints.length >= 3) fillLasso();
+    else if (lassoPoints.length) {
+      lassoPoints = [];
+      lassoPointerActive = false;
+      lassoPointerMoved = false;
+      lassoLastPoint = null;
+      render();
+    }
     playing = true;
     $("#playIcon").textContent = "Ⅱ";
     $("#playText").textContent = "Pause";
@@ -543,6 +595,91 @@
     }, 1000 / fps());
   }
   $("#playButton").addEventListener("click", togglePlayback);
+
+  async function downloadAnimation() {
+    const button = $("#downloadButton");
+    if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
+      $("#toolStatus").textContent = "Animation video download is not supported in this browser.";
+      return;
+    }
+
+    const formats = [
+      { mimeType: "video/webm;codecs=vp9", extension: "webm" },
+      { mimeType: "video/webm;codecs=vp8", extension: "webm" },
+      { mimeType: "video/webm", extension: "webm" },
+      { mimeType: "video/mp4", extension: "mp4" },
+    ];
+    const supportsType = MediaRecorder.isTypeSupported;
+    const format = typeof supportsType === "function" ? formats.find(({ mimeType }) => supportsType.call(MediaRecorder, mimeType)) : null;
+    if (typeof supportsType === "function" && !format) {
+      $("#toolStatus").textContent = "This browser cannot record a supported animation video format.";
+      return;
+    }
+
+    const exportFrames = frames.map((frame) => makeFrame(frame));
+    const exportFps = fps();
+    const canvas = document.createElement("canvas");
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const exportContext = canvas.getContext("2d");
+    if (!exportContext) {
+      $("#toolStatus").textContent = "Could not create the animation export canvas.";
+      return;
+    }
+
+    let stream;
+    let recorder;
+    button.disabled = true;
+    button.textContent = "Exporting…";
+    $("#toolStatus").textContent = "Exporting animation video…";
+    try {
+      stream = canvas.captureStream(exportFps);
+      recorder = format ? new MediaRecorder(stream, { mimeType: format.mimeType }) : new MediaRecorder(stream);
+      const recording = new Promise((resolve, reject) => {
+        const chunks = [];
+        recorder.addEventListener("dataavailable", (event) => {
+          if (event.data.size) chunks.push(event.data);
+        });
+        recorder.addEventListener("error", (event) => reject(event.error || new Error("The browser could not record the animation.")), { once: true });
+        recorder.addEventListener("stop", () => resolve(new Blob(chunks, { type: recorder.mimeType || "video/webm" })), { once: true });
+      });
+      const drawExportFrame = (frame) => {
+        exportContext.fillStyle = "#ffffff";
+        exportContext.fillRect(0, 0, WIDTH, HEIGHT);
+        exportContext.drawImage(frame, 0, 0);
+      };
+      recorder.start(100);
+      for (const frame of exportFrames) {
+        drawExportFrame(frame);
+        await new Promise((resolve) => window.setTimeout(resolve, 1000 / exportFps));
+      }
+      recorder.stop();
+      const blob = await recording;
+      if (!blob.size) throw new Error("The browser returned an empty video.");
+
+      const extension = format?.extension || "webm";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `flipbook-animation.${extension}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      $("#toolStatus").textContent = soundCues.length
+        ? `Downloaded animation.${extension}; audio cues are not included in the video.`
+        : `Downloaded animation.${extension}.`;
+    } catch (error) {
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      $("#toolStatus").textContent = `Could not export animation: ${error.message}`;
+    } finally {
+      if (stream) stream.getTracks().forEach((track) => track.stop());
+      button.disabled = false;
+      button.textContent = "Download";
+    }
+  }
+  $("#downloadButton").addEventListener("click", downloadAnimation);
+
   $("#fpsInput").addEventListener("change", () => {
     $("#fpsInput").value = fps();
     renderFrames();

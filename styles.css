@@ -30,8 +30,11 @@ button { color: inherit; }
 .fps-control { color: #9698a8; font: 11px "DM Mono", monospace; display: flex; align-items: center; gap: 7px; }
 .fps-control input { width: 43px; padding: 6px 5px; color: var(--text); border: 1px solid var(--line); border-radius: 6px; background: #1d202a; text-align: center; }
 .button { border: 0; border-radius: 7px; cursor: pointer; }
+.button:disabled { opacity: .55; cursor: wait; }
 .button-primary { min-width: 91px; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 9px 13px; color: #25202a; background: var(--accent-bright); font-weight: 700; font-size: 12px; }
 .button-primary:hover { background: #f6aa94; }
+.button-secondary { padding: 9px 11px; border: 1px solid #414350; background: #22242e; color: #d3d4dd; font-size: 12px; }
+.button-secondary:hover { background: #2a2c37; color: #fff; }
 
 .workspace { display: flex; flex: 1; min-height: 460px; }
 .tool-panel { width: 226px; flex: 0 0 226px; padding: 24px 19px 16px; border-right: 1px solid var(--line); background: var(--panel); }

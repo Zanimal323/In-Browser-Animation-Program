@@ -14,8 +14,9 @@ Open `index.html` in a modern browser. Frames last for the current page session.
 - Sound mode for uploading audio files, previewing them, and adding cues to specific frames.
 - Onion skin for one or two preceding frames.
 - Animation playback with adjustable speed from 1 to 24 FPS.
+- Download the animation as WebM, or MP4 when that is the browser's supported format.
 
-Sound files and cues are kept in memory for the current page session. A cue plays when animation playback reaches its frame.
+Sound files and cues are kept in memory for the current page session. A cue plays when animation playback reaches its frame. Video exports contain the animation visuals but not its sound cues.
 
 ## Publish with GitHub Pages
 

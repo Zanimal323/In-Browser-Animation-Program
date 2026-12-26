@@ -10,7 +10,7 @@ Open `index.html` in a modern browser. Frames last for the current page session.
 
 - Pen with adjustable brush size, fill bucket, eyedropper, and drag-to-outline lasso fill.
 - Color picker with editable hex values, recent colors, and saved swatches.
-- Frame timeline with new, duplicate, and delete actions.
+- Frame timeline with new, duplicate, delete, and drag-to-reorder actions.
 - Sound mode for uploading audio files, previewing them, and adding cues to specific frames.
 - Onion skin for one or two preceding frames.
 - Animation playback with adjustable speed from 1 to 24 FPS.
@@ -26,5 +26,6 @@ The included GitHub Actions workflow deploys this static site whenever changes a
 
 - `Space`: play or pause.
 - `Z` or `Ctrl+Z`: undo the last drawing or timeline action.
+- `N`: add a blank frame after the current frame.
 - `Left` / `Right`: move between frames.
 - `B`: pen, `G`: fill bucket, `I`: eyedropper, `L`: lasso fill.

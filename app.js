@@ -14,6 +14,7 @@
   const soundSelect = $("#soundSelect");
   const soundFiles = $("#soundFiles");
   const activeAudio = new Set();
+  let draggedFrameIndex = null;
   let color = picker.value.toUpperCase();
   let tool = "pen";
   let brushSize = Number(sizeSlider.value);
@@ -78,6 +79,10 @@
       soundCues = action.soundCues;
     } else if (action.type === "add-frame") {
       frames.splice(action.index, 1);
+      soundCues = action.soundCues;
+      currentFrame = action.previousCurrentFrame;
+    } else if (action.type === "reorder-frame") {
+      reorderFrame(action.to, action.from, false, false);
       soundCues = action.soundCues;
       currentFrame = action.previousCurrentFrame;
     } else {
@@ -151,6 +156,8 @@
       const card = document.createElement("button");
       card.type = "button";
       card.className = `frame-card${index === currentFrame ? " selected" : ""}`;
+      card.draggable = true;
+      card.title = `Frame ${index + 1} — drag to reorder`;
       card.setAttribute("aria-label", `Frame ${index + 1}${index === currentFrame ? ", selected" : ""}`);
       const thumbnail = document.createElement("canvas");
       thumbnail.width = 160;
@@ -170,6 +177,37 @@
         card.append(cueBadges);
       }
       card.addEventListener("click", () => selectFrame(index));
+      card.addEventListener("dragstart", (event) => {
+        if (playing) stopPlayback();
+        draggedFrameIndex = index;
+        card.classList.add("dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", String(index));
+        }
+      });
+      card.addEventListener("dragover", (event) => {
+        if (draggedFrameIndex === null) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        framesList.querySelectorAll(".drop-before, .drop-after").forEach((item) => item.classList.remove("drop-before", "drop-after"));
+        card.classList.add(event.clientX < card.getBoundingClientRect().left + card.offsetWidth / 2 ? "drop-before" : "drop-after");
+      });
+      card.addEventListener("drop", (event) => {
+        event.preventDefault();
+        if (draggedFrameIndex === null) return;
+        const from = draggedFrameIndex;
+        const dropAfter = event.clientX >= card.getBoundingClientRect().left + card.offsetWidth / 2;
+        const insertionIndex = index + Number(dropAfter);
+        const to = Math.max(0, Math.min(frames.length - 1, from < insertionIndex ? insertionIndex - 1 : insertionIndex));
+        draggedFrameIndex = null;
+        if (from !== to) reorderFrame(from, to);
+        else renderFrames();
+      });
+      card.addEventListener("dragend", () => {
+        draggedFrameIndex = null;
+        framesList.querySelectorAll(".dragging, .drop-before, .drop-after").forEach((item) => item.classList.remove("dragging", "drop-before", "drop-after"));
+      });
       framesList.append(card);
     });
     $("#frameCount").textContent = `${frames.length} ${frames.length === 1 ? "frame" : "frames"}`;
@@ -603,6 +641,36 @@
     frames.splice(insertionIndex, 0, makeFrame(source));
     selectFrame(currentFrame + 1);
   }
+
+  function reorderFrame(from, to, recordUndo = true, updateDisplay = true) {
+    if (from === to) return;
+    if (recordUndo) {
+      pushUndo({
+        type: "reorder-frame",
+        from,
+        to,
+        previousCurrentFrame: currentFrame,
+        soundCues: cloneSoundCues(),
+        label: "reorder frames",
+      });
+    }
+
+    const [frame] = frames.splice(from, 1);
+    frames.splice(to, 0, frame);
+    const moveIndex = (index) => {
+      if (index === from) return to;
+      if (from < to && index > from && index <= to) return index - 1;
+      if (to < from && index >= to && index < from) return index + 1;
+      return index;
+    };
+    soundCues = soundCues.map((cue) => ({ ...cue, frame: moveIndex(cue.frame) }));
+    currentFrame = moveIndex(currentFrame);
+    if (updateDisplay) {
+      render();
+      renderFrames();
+    }
+  }
+
   $("#addFrame").addEventListener("click", () => addFrame(makeFrame()));
   $("#duplicateFrame").addEventListener("click", () => addFrame(frames[currentFrame], true));
   $("#deleteFrame").addEventListener("click", () => {
@@ -769,6 +837,10 @@
       event.preventDefault();
       if (playing) stopPlayback();
       undo();
+    } else if (event.key.toLowerCase() === "n") {
+      event.preventDefault();
+      if (playing) stopPlayback();
+      addFrame(makeFrame());
     } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       if (playing) stopPlayback();

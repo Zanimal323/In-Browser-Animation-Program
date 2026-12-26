@@ -118,7 +118,11 @@ button { color: inherit; }
 .remove-sound-cue { padding: 0; border: 0; background: transparent; color: #c58f85; cursor: pointer; font-size: 15px; line-height: 12px; }
 .remove-sound-cue:hover { color: #fff; }
 .frames-list { display: flex; gap: 10px; min-height: 91px; overflow-x: auto; padding: 1px 2px 3px; scrollbar-color: #484a56 transparent; }
-.frame-card { position: relative; width: 94px; flex: 0 0 94px; padding: 5px; border: 1px solid #343641; border-radius: 7px; background: #20222b; text-align: left; cursor: pointer; }
+.frame-card { position: relative; width: 94px; flex: 0 0 94px; padding: 5px; border: 1px solid #343641; border-radius: 7px; background: #20222b; text-align: left; cursor: grab; }
+.frame-card.dragging { opacity: .45; cursor: grabbing; }
+.frame-card.drop-before::before, .frame-card.drop-after::after { position: absolute; z-index: 2; top: -2px; bottom: -2px; width: 3px; border-radius: 2px; background: var(--accent-bright); content: ""; pointer-events: none; }
+.frame-card.drop-before::before { left: -2px; }
+.frame-card.drop-after::after { right: -2px; }
 .frame-card:hover { border-color: #69616a; }
 .frame-card.selected { border: 2px solid #e3937d; padding: 4px; box-shadow: 0 0 0 2px #e3937d21; }
 .frame-thumb { width: 100%; display: block; aspect-ratio: 8 / 5; border-radius: 3px; background-color: #f8f7f5; background-image: linear-gradient(45deg, #e8e7e5 25%, transparent 25%), linear-gradient(-45deg, #e8e7e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e8e7e5 75%), linear-gradient(-45deg, transparent 75%, #e8e7e5 75%); background-position: 0 0, 0 4px, 4px -4px, -4px 0; background-size: 8px 8px; }

@@ -46,6 +46,55 @@
 
   const frames = [makeFrame(), makeFrame(), makeFrame()];
   const frameCtx = () => frames[currentFrame].getContext("2d", { willReadFrequently: true });
+  const undoStack = [];
+  const MAX_UNDO_STEPS = 20;
+
+  function pushUndo(action) {
+    undoStack.push(action);
+    if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+  }
+
+  function cloneSoundCues() {
+    return soundCues.map((cue) => ({ ...cue }));
+  }
+
+  function recordFrameUndo(label, index = currentFrame) {
+    pushUndo({ type: "frame", index, frame: makeFrame(frames[index]), label });
+  }
+
+  function undo() {
+    drawing = false;
+    lastPoint = null;
+    const action = undoStack.pop();
+    if (!action) {
+      $("#toolStatus").textContent = "Nothing to undo.";
+      return;
+    }
+
+    if (action.type === "frame") {
+      frames[action.index] = action.frame;
+      currentFrame = action.index;
+    } else if (action.type === "sound-cues") {
+      soundCues = action.soundCues;
+    } else if (action.type === "add-frame") {
+      frames.splice(action.index, 1);
+      soundCues = action.soundCues;
+      currentFrame = action.previousCurrentFrame;
+    } else {
+      frames.splice(action.index, 0, action.frame);
+      soundCues = action.soundCues;
+      currentFrame = action.previousCurrentFrame;
+    }
+
+    lassoPoints = [];
+    lassoPointerActive = false;
+    lassoPointerMoved = false;
+    lassoLastPoint = null;
+    currentFrame = Math.max(0, Math.min(currentFrame, frames.length - 1));
+    $("#toolStatus").textContent = `Undo: ${action.label}`;
+    render();
+    renderFrames();
+  }
 
   function readColors(key, fallback) {
     try {
@@ -169,6 +218,7 @@
       remove.textContent = "×";
       remove.setAttribute("aria-label", `Remove ${sound.name} sound cue at frame ${cue.frame + 1}`);
       remove.addEventListener("click", () => {
+        pushUndo({ type: "sound-cues", soundCues: cloneSoundCues(), label: "remove sound cue" });
         soundCues = soundCues.filter((item) => item.id !== cue.id);
         renderFrames();
       });
@@ -234,7 +284,7 @@
   function setTool(nextTool) {
     tool = nextTool;
     document.querySelectorAll(".tool-button").forEach((button) => button.classList.toggle("active", button.dataset.tool === tool));
-    const labels = { pen: "Pen tool", bucket: "Fill bucket", eyedropper: "Eyedropper", lasso: "Lasso fill — drag to draw and release to fill; click points to close" };
+    const labels = { pen: "Pen tool", bucket: "Fill bucket", eyedropper: "Eyedropper", lasso: "Lasso fill — drag to outline and release to fill" };
     $("#toolStatus").textContent = labels[tool];
     stage.style.cursor = tool === "eyedropper" ? "copy" : tool === "lasso" ? "crosshair" : "crosshair";
     cursor.style.display = tool === "pen" ? "block" : "none";
@@ -302,6 +352,7 @@
     const target = [pixels[start], pixels[start + 1], pixels[start + 2], pixels[start + 3]];
     const replacement = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16), 255];
     if (target.every((value, index) => value === replacement[index])) return;
+    recordFrameUndo("bucket fill");
 
     const tolerance = 24;
     const matches = (pixel) => !(pixels[pixel] === replacement[0] &&
@@ -359,6 +410,7 @@
       return;
     }
     const context = frameCtx();
+    recordFrameUndo("lasso fill");
     context.save();
     context.fillStyle = color;
     context.beginPath();
@@ -386,16 +438,14 @@
     } else if (tool === "bucket") {
       fillRegion(x, y);
     } else if (tool === "lasso") {
-      if (lassoPoints.length > 2 && Math.hypot(point.x - lassoPoints[0][0], point.y - lassoPoints[0][1]) < 14) fillLasso();
-      else {
-        lassoPoints.push([point.x, point.y]);
-        lassoPointerActive = true;
-        lassoPointerMoved = false;
-        lassoLastPoint = point;
-        stage.setPointerCapture(event.pointerId);
-        render();
-      }
+      lassoPoints = [[point.x, point.y]];
+      lassoPointerActive = true;
+      lassoPointerMoved = false;
+      lassoLastPoint = point;
+      stage.setPointerCapture(event.pointerId);
+      render();
     } else {
+      recordFrameUndo("pen stroke");
       drawing = true;
       lastPoint = point;
       stage.setPointerCapture(event.pointerId);
@@ -416,29 +466,25 @@
       drawSegment(lastPoint || point, point);
       lastPoint = point;
       render();
-    } else if (tool === "lasso" && lassoPoints.length) {
-      if (lassoPointerActive) {
-        const x = Math.max(0, Math.min(WIDTH, point.x));
-        const y = Math.max(0, Math.min(HEIGHT, point.y));
-        if (!lassoLastPoint || Math.hypot(x - lassoLastPoint.x, y - lassoLastPoint.y) >= 5) {
-          lassoPoints.push([x, y]);
-          lassoLastPoint = { x, y };
-          lassoPointerMoved = true;
-        }
+    } else if (tool === "lasso" && lassoPointerActive) {
+      const x = Math.max(0, Math.min(WIDTH, point.x));
+      const y = Math.max(0, Math.min(HEIGHT, point.y));
+      if (!lassoLastPoint || Math.hypot(x - lassoLastPoint.x, y - lassoLastPoint.y) >= 5) {
+        lassoPoints.push([x, y]);
+        lassoLastPoint = { x, y };
+        lassoPointerMoved = true;
       }
       render();
-      if (lassoPointerActive || lassoPoints.length) {
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        lassoPoints.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-        ctx.lineTo(point.x, point.y);
-        if (lassoPointerActive && lassoPoints.length > 1) ctx.lineTo(lassoPoints[0][0], lassoPoints[0][1]);
-        ctx.stroke();
-        ctx.restore();
-      }
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      lassoPoints.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.lineTo(point.x, point.y);
+      if (lassoPoints.length > 1) ctx.lineTo(lassoPoints[0][0], lassoPoints[0][1]);
+      ctx.stroke();
+      ctx.restore();
     }
   });
 
@@ -449,7 +495,10 @@
     lassoPointerMoved = false;
     lassoLastPoint = null;
     if (shouldFill) fillLasso();
-    else render();
+    else {
+      lassoPoints = [];
+      render();
+    }
   }
 
   function stopDrawing() {
@@ -518,6 +567,7 @@
   $("#addSoundCue").addEventListener("click", () => {
     const soundId = Number(soundSelect.value);
     if (!sounds.some((sound) => sound.id === soundId)) return;
+    pushUndo({ type: "sound-cues", soundCues: cloneSoundCues(), label: "add sound cue" });
     soundCues.push({ id: nextCueId++, soundId, frame: currentFrame });
     renderFrames();
     setSoundStatus(`Sound cue added at frame ${currentFrame + 1} (${(currentFrame / fps()).toFixed(2)}s).`);
@@ -538,6 +588,13 @@
 
   function addFrame(source = frames[currentFrame], duplicateSounds = false) {
     const insertionIndex = currentFrame + 1;
+    pushUndo({
+      type: "add-frame",
+      index: insertionIndex,
+      previousCurrentFrame: currentFrame,
+      soundCues: cloneSoundCues(),
+      label: duplicateSounds ? "duplicate frame" : "new frame",
+    });
     const duplicatedCues = duplicateSounds ? soundCues.filter((cue) => cue.frame === currentFrame) : [];
     soundCues.forEach((cue) => {
       if (cue.frame >= insertionIndex) cue.frame++;
@@ -550,11 +607,20 @@
   $("#duplicateFrame").addEventListener("click", () => addFrame(frames[currentFrame], true));
   $("#deleteFrame").addEventListener("click", () => {
     if (frames.length === 1) {
+      recordFrameUndo("clear frame");
       frames[0].getContext("2d").clearRect(0, 0, WIDTH, HEIGHT);
       render();
       renderFrames();
       return;
     }
+    pushUndo({
+      type: "delete-frame",
+      index: currentFrame,
+      frame: frames[currentFrame],
+      previousCurrentFrame: currentFrame,
+      soundCues: cloneSoundCues(),
+      label: "delete frame",
+    });
     soundCues = soundCues
       .filter((cue) => cue.frame !== currentFrame)
       .map((cue) => ({ ...cue, frame: cue.frame > currentFrame ? cue.frame - 1 : cue.frame }));
@@ -699,6 +765,10 @@
     if (event.code === "Space") {
       event.preventDefault();
       togglePlayback();
+    } else if (event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (playing) stopPlayback();
+      undo();
     } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       if (playing) stopPlayback();

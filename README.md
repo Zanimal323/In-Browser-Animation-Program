@@ -8,7 +8,7 @@ Open `index.html` in a modern browser. Frames last for the current page session.
 
 ## Features
 
-- Pen with adjustable brush size, fill bucket, eyedropper, and click-to-close lasso fill.
+- Pen with adjustable brush size, fill bucket, eyedropper, and drag-to-outline lasso fill.
 - Color picker with editable hex values, recent colors, and saved swatches.
 - Frame timeline with new, duplicate, and delete actions.
 - Sound mode for uploading audio files, previewing them, and adding cues to specific frames.
@@ -25,5 +25,6 @@ The included GitHub Actions workflow deploys this static site whenever changes a
 ## Keyboard shortcuts
 
 - `Space`: play or pause.
+- `Z` or `Ctrl+Z`: undo the last drawing or timeline action.
 - `Left` / `Right`: move between frames.
 - `B`: pen, `G`: fill bucket, `I`: eyedropper, `L`: lasso fill.

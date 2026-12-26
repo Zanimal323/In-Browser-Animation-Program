@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#11131b" />
+    <title>Flipbook — Animation Studio</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Flipbook home">
+          <span class="brand-mark" aria-hidden="true">✳</span>
+          <span>flipbook<span class="brand-light"> studio</span></span>
+        </a>
+        <div class="project-name"><span class="status-dot"></span> Untitled animation <span class="autosave">Current session</span></div>
+        <div class="top-actions">
+          <label class="fps-control">FPS <input id="fpsInput" type="number" min="1" max="24" value="8" aria-label="Frames per second" /></label>
+          <button class="button button-primary" id="playButton" type="button" aria-label="Play animation (Space)"><span id="playIcon">▶</span><span id="playText">Play</span></button>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <aside class="tool-panel" aria-label="Drawing tools">
+          <p class="section-label">TOOLS</p>
+          <div class="tool-grid">
+            <button class="tool-button active" data-tool="pen" type="button" title="Pen (B)" aria-label="Pen tool"><span>✎</span><small>Pen</small></button>
+            <button class="tool-button" data-tool="bucket" type="button" title="Fill bucket (G)" aria-label="Fill bucket tool"><span>▤</span><small>Bucket</small></button>
+            <button class="tool-button" data-tool="eyedropper" type="button" title="Eyedropper (I)" aria-label="Eyedropper tool"><span>◉</span><small>Dropper</small></button>
+            <button class="tool-button" data-tool="lasso" type="button" title="Lasso fill (L)" aria-label="Lasso fill tool"><span>⌁</span><small>Lasso fill</small></button>
+          </div>
+
+          <div class="panel-divider"></div>
+          <div class="section-heading"><p class="section-label">BRUSH SIZE</p><output id="brushSizeLabel">6 px</output></div>
+          <input id="brushSize" class="size-slider" type="range" min="1" max="48" value="6" aria-label="Brush size" />
+          <div class="size-presets" aria-label="Brush size presets">
+            <button type="button" data-size="2">S</button>
+            <button type="button" data-size="6" class="selected">M</button>
+            <button type="button" data-size="14">L</button>
+            <button type="button" data-size="30">XL</button>
+          </div>
+
+          <div class="panel-divider"></div>
+          <div class="section-heading"><p class="section-label">COLOR</p><button id="saveColorButton" class="icon-button" type="button" title="Save current color" aria-label="Save current color">＋</button></div>
+          <div class="color-picker-row">
+            <label class="color-well" title="Choose any color"><input id="colorPicker" type="color" value="#f27f65" aria-label="Choose drawing color" /></label>
+            <input id="hexInput" class="hex-input" type="text" value="#F27F65" maxlength="7" aria-label="Hex color value" />
+          </div>
+
+          <p class="swatch-heading">SAVED COLORS</p>
+          <div id="savedColors" class="swatch-grid" aria-label="Saved colors"></div>
+          <p class="swatch-heading recent-heading">RECENT</p>
+          <div id="recentColors" class="swatch-grid" aria-label="Recent colors"></div>
+          <p class="panel-hint">Click ＋ to save a color</p>
+        </aside>
+
+        <section class="stage-area" aria-label="Animation canvas">
+          <div class="stage-toolbar">
+            <div class="stage-label"><span class="stage-indicator"></span> CANVAS <span class="stage-dimensions">960 × 600</span></div>
+            <div class="onion-controls">
+              <span class="onion-icon" aria-hidden="true">◉</span>
+              <span class="onion-title">Onion skin</span>
+              <button id="onionToggle" class="toggle-switch on" type="button" role="switch" aria-checked="true" aria-label="Toggle onion skin"><span></span></button>
+              <span class="control-separator"></span>
+              <button class="onion-step selected" data-onion="1" type="button" title="Show previous frame">1</button>
+              <button class="onion-step" data-onion="2" type="button" title="Show previous two frames">2</button>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <div class="canvas-checker">
+              <canvas id="stage" width="960" height="600" aria-label="Drawing canvas"></canvas>
+            </div>
+            <div id="canvasCursor" class="canvas-cursor" aria-hidden="true"></div>
+          </div>
+          <div class="stage-footer">
+            <span id="toolStatus">Pen tool</span>
+            <span>SPACE <span class="footer-muted">play / pause</span><span class="footer-dot">·</span> ← → <span class="footer-muted">change frame</span></span>
+            <span id="zoomLabel">100%</span>
+          </div>
+        </section>
+      </section>
+
+      <section class="timeline" aria-label="Animation timeline">
+        <div class="timeline-header">
+          <div class="timeline-title"><span class="timeline-glyph">▥</span> TIMELINE <span id="frameCount" class="frame-count">3 frames</span></div>
+          <div class="timeline-actions">
+            <button id="duplicateFrame" class="timeline-button" type="button" title="Duplicate current frame">⧉ <span>Duplicate</span></button>
+            <button id="deleteFrame" class="timeline-button" type="button" title="Delete current frame">⌫ <span>Delete</span></button>
+            <span class="control-separator"></span>
+            <button id="addFrame" class="add-frame-button" type="button">＋ <span>New frame</span></button>
+          </div>
+        </div>
+        <div id="framesList" class="frames-list" aria-label="Frames"></div>
+      </section>
+
+      <footer class="app-footer"><span>Made for little moments in motion</span><span><kbd>B</kbd> pen <kbd>G</kbd> bucket <kbd>I</kbd> dropper <kbd>L</kbd> lasso</span></footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>
